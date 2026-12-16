@@ -1,0 +1,16 @@
+BROTHERS COLD TRADERS POS — SUPABASE SETUP
+
+1) Is folder mein .env.example ki copy bana kar uska naam .env rakhein.
+2) .env file mein apna Supabase Project URL aur Publishable Key likhein:
+   VITE_SUPABASE_URL=https://zymbgncvkuowegiiknyc.supabase.co
+   VITE_SUPABASE_ANON_KEY=apni_sb_publishable_key_yahan
+3) Terminal mein npm install chalayein.
+4) npm run dev se local test karein; production ke liye HTTPS hosting par deploy karein.
+5) App khulne par Supabase Authentication mein banaya hua email/password use karein.
+
+ZAROORI:
+- Database SQL Editor mein public.pos_data table aur RLS policies pehle se create honi chahiye.
+- Sirf Publishable Key use karein. Secret/service_role key kabhi .env client app mein na rakhein.
+- Cloud sync internet par hota hai; offline changes browser mein rehte hain aur online hone par sync ho sakte hain.
+- Pehli dafa login par existing local browser data cloud data se replace ho sakta hai. Agar is browser mein pehle se important entries hain to pehle Settings se backup download karein.
+- Abhi yeh basic single-user POS data sync hai; multi-user roles/permissions aur conflict resolution alag se implement/test karne honge.
