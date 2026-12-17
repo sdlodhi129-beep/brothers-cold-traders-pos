@@ -4,3 +4,11 @@
 .installbtn{margin-left:auto;border:1px solid #4a627e;background:#1c2b46;color:#fff;border-radius:9px;padding:8px 10px;font-size:10px;font-weight:700;white-space:nowrap}.live{margin-left:4px!important}
 .authscreen{min-height:100vh;display:grid;place-items:center;padding:22px;background:#f3f6fb}.authcard{width:100%;max-width:390px;background:#fff;border:1px solid #e8edf4;border-radius:20px;padding:25px;box-shadow:0 12px 40px #17203312}.authcard .brandmark{margin-bottom:18px}.authcard h1{font-size:22px;margin:0 0 5px;color:#172033}.authcard>p{margin:0 0 20px;color:#8792a5;font-size:12px}.authcard small{display:block;margin-top:14px;color:#8792a5;font-size:10px;line-height:1.5}.authnotice{margin-top:12px;color:#bd3d3d;font-size:11px;overflow-wrap:anywhere}
 .productpickrow{display:block;cursor:default}.productpickrow>span{display:flex;flex-direction:column;gap:5px}.pickactions{display:flex;gap:7px;margin-top:7px}.pickactions button{border:0;border-radius:8px;background:#e8f6f2;color:#147b69;padding:8px 10px;font-size:10px;font-weight:800}.pickactions button:disabled{opacity:.35}
+
+/* Mobile navigation: prevent menu items from crowding or overlapping */
+.bottomnav{justify-content:flex-start;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-left:6px;padding-right:6px}
+.bottomnav::-webkit-scrollbar{display:none}
+.bottomnav button{flex:0 0 76px;min-width:76px;min-height:58px;white-space:normal;gap:5px}
+.bottomnav button span{display:block;line-height:22px}
+.bottomnav button small{display:block;max-width:72px;white-space:nowrap;font-size:9px;line-height:12px}
+@media(min-width:650px){.bottomnav{justify-content:space-around;overflow:visible}.bottomnav button{flex:1 1 0;min-width:0}}
