@@ -7,3 +7,5 @@
 
 /* Keep each mobile navigation item at a fixed width; allow horizontal scrolling. */
 .bottomnav button{flex:0 0 68px;min-width:68px;max-width:68px;width:68px}
+
+.cashin{color:#168b78}.cashout{color:#d34b4b}
