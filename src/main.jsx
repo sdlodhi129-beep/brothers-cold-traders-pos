@@ -121,7 +121,7 @@ function App() {
   const lowStockProducts = products.filter(p=>Number(p.stock||0)<=(Number(p.minStock||0)>0?Number(p.minStock):5));
   const customerDueTotal = sales.reduce((a,x)=>a+Math.max(0,Number(x.total||0)-Number(x.paid||0)),0);
   const supplierDueTotal = Math.max(0,purchases.reduce((a,p)=>a+Math.max(0,Number(p.total||0)-Number(p.paid||0)),0)-supplierPayments.reduce((a,p)=>a+Number(p.amount||0),0));
-  const trendDays = Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));const key=d.toISOString().slice(0,10);const day=reportSales.filter(x=>x.date===key);const revenue=day.reduce((a,x)=>a+Number(x.total||0),0);const cost=day.reduce((a,x)=>a+Number(x.cost||0),0);const expense=reportExpenses.filter(x=>x.date===key).reduce((a,x)=>a+Number(x.amount||0),0);return {date:key,label:d.toLocaleDateString("en-PK",{weekday:"short"}),revenue,profit:revenue-cost-expense};});
+  const trendDays = Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));const key=d.toISOString().slice(0,10);const day=sales.filter(x=>x.date===key);const revenue=day.reduce((a,x)=>a+Number(x.total||0),0);const cost=day.reduce((a,x)=>a+Number(x.cost||0),0);const expense=expenses.filter(x=>x.date===key).reduce((a,x)=>a+Number(x.amount||0),0);return {date:key,label:d.toLocaleDateString("en-PK",{weekday:"short"}),revenue,profit:revenue-cost-expense};});
   const trendMax=Math.max(1,...trendDays.map(x=>x.revenue));
   const filtered=(items,keys)=>items.filter(x=>keys.some(k=>String(x[k]??"").toLowerCase().includes(search.toLowerCase())));
   const open=(type,item=null)=>{setEditing(item);setForm(item?{...item}:{});setModal(type);};
