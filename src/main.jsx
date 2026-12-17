@@ -33,6 +33,7 @@ function App() {
   const [editing,setEditing] = useState(null);
   const [notice,setNotice] = useState("");
   const [installPrompt,setInstallPrompt] = useState(null);
+  const [isInstalled,setIsInstalled] = useState(false);
   const [paymentSale,setPaymentSale] = useState(null);
   const [ledgerCustomer,setLedgerCustomer] = useState(null);
   const [cashDate,setCashDate] = useState(today());
@@ -104,9 +105,16 @@ function App() {
   const signOut=async()=>{await supabase.auth.signOut();setCloudReady(false);};
   useEffect(()=>{
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
+    const displayMode = window.matchMedia("(display-mode: standalone)");
+    const updateInstalled = () => setIsInstalled(displayMode.matches || window.navigator.standalone === true);
+    updateInstalled();
+    displayMode.addEventListener?.("change", updateInstalled);
     const handler = e => { e.preventDefault(); setInstallPrompt(e); };
     window.addEventListener("beforeinstallprompt",handler);
-    return ()=>window.removeEventListener("beforeinstallprompt",handler);
+    return ()=>{
+      window.removeEventListener("beforeinstallprompt",handler);
+      displayMode.removeEventListener?.("change", updateInstalled);
+    };
   },[]);
   const installApp = async () => {
     if (!installPrompt) { setNotice("Chrome menu se Add to Home screen / Install app select karein"); return; }
@@ -192,7 +200,7 @@ function App() {
   if(!authReady) return <div className="authscreen"><div className="authcard"><div className="brandmark">BCT</div><h1>Brothers Cold Traders</h1><p>Secure admin sign in</p><span className="hint">Loading...</span></div></div>;
   if(!session) return <div className="authscreen"><div className="authcard"><div className="brandmark">BCT</div><h1>Brothers Cold Traders</h1><p>POS Admin Login</p><label>Email address</label><input type="email" autoComplete="username" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} placeholder="Admin email"/><label>Password</label><input type="password" autoComplete="current-password" value={loginPassword} onChange={e=>setLoginPassword(e.target.value)} placeholder="Your password"/><button className="primary wide" disabled={authBusy} onClick={signIn}>{authBusy?"Signing in...":"Login"}</button><small>Use the email and password you created in Supabase Authentication.</small>{notice&&<div className="authnotice">{notice}</div>}</div></div>;
   return <div className="app">
-    <header className="top"><div className="brandmark">BCT</div><div className="brand"><b>Brothers Cold Traders</b><small>Point of Sale & Shop Manager</small></div><button className="installbtn" onClick={installApp}>↓ Install App</button><span className="live">● {remoteConflict?"Sync paused":cloudReady?"Cloud connected":"Connecting..."}</span><button className="installbtn" onClick={signOut}>Logout</button></header>
+    <header className="top"><div className="brandmark">BCT</div><div className="brand"><b>Brothers Cold Traders</b><small>Point of Sale & Shop Manager</small></div>{!isInstalled&&<button className="installbtn" onClick={installApp}>↓ Install App</button>}<span className="live">● {remoteConflict?"Sync paused":cloudReady?"Cloud connected":"Connecting..."}</span><button className="installbtn" onClick={signOut}>Logout</button></header>
     <main className="content">
       {remoteConflict&&<div className="panel" style={{border:"2px solid #d97706",background:"#fff7ed"}}><h2>Data conflict — save paused</h2><p className="hint">Is account par kisi doosre device se bhi data change hua hai. Aapki local changes overwrite nahi ki gayi. Pehle is device ka backup download karein, phir cloud version load karein. Dono devices par ek hi waqt editing na karein.</p><button className="secondary wide" onClick={exportBackup}>Download this device backup</button><button className="primary wide" onClick={useCloudVersion}>Load latest cloud version</button></div>}
       {tab==="home"&&<><div className="welcome"><div><span className="eyebrow">BUSINESS OVERVIEW</span><h1>Dashboard</h1><p>{new Date().toLocaleDateString("en-PK",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p></div><button className="primary" onClick={()=>setTab("billing")}>＋ New bill</button></div>
