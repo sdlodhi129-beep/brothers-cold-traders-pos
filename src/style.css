@@ -14,3 +14,6 @@
 
 /* Advanced reports */
 .reportcompare{display:grid;gap:8px;margin-top:14px}.reportcompare>div:not(.reportbar){display:flex;justify-content:space-between;gap:12px;font-size:12px}.reportcompare b{font-size:12px}.reportbar,.trendtrack{height:9px;border-radius:99px;background:#edf1f5;overflow:hidden}.reportbar i,.trendtrack i{display:block;height:100%;border-radius:99px;background:#168b78}.trendrow{display:grid;grid-template-columns:42px minmax(45px,1fr) auto;align-items:center;gap:9px;margin:13px 0}.trendrow span{font-size:10px;color:#8792a5}.trendrow b{font-size:10px;white-space:nowrap}.trendtrack i{background:#4a9bc8}
+
+/* Daily and monthly report chart grouping */
+.trendgroup{padding:8px 0;border-bottom:1px solid #eef1f5}.trendgroup:last-child{border-bottom:0}.trendday{display:block;font-size:11px;margin-bottom:3px;color:#344159}.trendtrack.profit i{background:#168b78}
