@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
 import "./style.css";
@@ -17,6 +17,13 @@ function App() {
   const [session,setSession] = useState(null);
   const [authReady,setAuthReady] = useState(false);
   const [cloudReady,setCloudReady] = useState(false);
+  const [remoteConflict,setRemoteConflict] = useState(null);
+  const cloudUpdatedAt = useRef(null);
+  const localDirty = useRef(false);
+  const skipNextSave = useRef(false);
+  const latestDb = useRef(db);
+  latestDb.current = db;
+  const normalizeCloudData = data => ({...initial,...(data||{}),products:data?.products||[],sales:data?.sales||[],customers:data?.customers||[],expenses:data?.expenses||[],suppliers:data?.suppliers||[],purchases:data?.purchases||[],supplierPayments:data?.supplierPayments||[],cashEntries:data?.cashEntries||[],settings:{...initial.settings,...data?.settings}});
   const [loginEmail,setLoginEmail] = useState("");
   const [loginPassword,setLoginPassword] = useState("");
   const [authBusy,setAuthBusy] = useState(false);
@@ -49,22 +56,50 @@ function App() {
     if(!session?.user || cloudReady) return;
     let active=true;
     (async()=>{
-      const {data,error}=await supabase.from("pos_data").select("data").eq("user_id",session.user.id).maybeSingle();
+      const {data,error}=await supabase.from("pos_data").select("data,updated_at").eq("user_id",session.user.id).maybeSingle();
       if(!active)return;
       if(error){setNotice("Cloud data load error: "+error.message);setCloudReady(true);return;}
-      if(data?.data && typeof data.data==="object") setDb({...initial,...data.data,products:data.data.products||[],sales:data.data.sales||[],customers:data.data.customers||[],expenses:data.data.expenses||[],suppliers:data.data.suppliers||[],purchases:data.data.purchases||[],supplierPayments:data.data.supplierPayments||[],cashEntries:data.data.cashEntries||[],settings:{...initial.settings,...data.data.settings}});
+      cloudUpdatedAt.current=data?.updated_at||null;
+      if(data?.data && typeof data.data==="object"){skipNextSave.current=true;setDb(normalizeCloudData(data.data));}
       setCloudReady(true);
     })();
     return ()=>{active=false;};
   },[session,cloudReady]);
   useEffect(()=>{
-    if(!session?.user || !cloudReady) return;
+    if(!session?.user || !cloudReady || remoteConflict) return;
+    if(skipNextSave.current){skipNextSave.current=false;return;}
+    localDirty.current=true;
     const timer=setTimeout(async()=>{
-      const {error}=await supabase.from("pos_data").upsert({user_id:session.user.id,data:db,updated_at:new Date().toISOString()},{onConflict:"user_id"});
-      if(error)setNotice("Cloud save error: "+error.message);
+      const {data,error}=await supabase.rpc("save_pos_data",{p_data:db,p_expected_updated_at:cloudUpdatedAt.current});
+      if(error){
+        if(error.message?.includes("POS_DATA_CONFLICT")){
+          const latest=await supabase.from("pos_data").select("data,updated_at").eq("user_id",session.user.id).maybeSingle();
+          if(latest.data){setRemoteConflict(latest.data);setNotice("Doosre device par data update hua hai. Pehle conflict resolve karein.");}
+          else setNotice("Cloud conflict detected. Please refresh and check your data.");
+        }else setNotice("Cloud save error: "+error.message);
+        return;
+      }
+      const savedAt=Array.isArray(data)?data[0]?.updated_at:data?.updated_at;
+      if(savedAt)cloudUpdatedAt.current=savedAt;
+      if(latestDb.current===db)localDirty.current=false;
     },900);
     return ()=>clearTimeout(timer);
-  },[db,session,cloudReady]);
+  },[db,session,cloudReady,remoteConflict]);
+  useEffect(()=>{
+    if(!session?.user || !cloudReady) return;
+    const poll=setInterval(async()=>{
+      if(document.visibilityState==="hidden")return;
+      const {data,error}=await supabase.from("pos_data").select("data,updated_at").eq("user_id",session.user.id).maybeSingle();
+      if(error||!data?.updated_at||data.updated_at===cloudUpdatedAt.current)return;
+      if(localDirty.current){setRemoteConflict(data);setNotice("Doosre device par bhi changes hue hain. Data overwrite rok diya gaya hai.");return;}
+      cloudUpdatedAt.current=data.updated_at;
+      skipNextSave.current=true;
+      setDb(normalizeCloudData(data.data));
+      setNotice("Doosre device ki latest changes sync ho gayi hain.");
+    },4000);
+    return ()=>clearInterval(poll);
+  },[session,cloudReady]);
+  const useCloudVersion=()=>{if(!remoteConflict)return;if(!confirm("Cloud version load karne se is device ki unsaved changes replace ho jayengi. Pehle local backup download kar lein. Continue?"))return;cloudUpdatedAt.current=remoteConflict.updated_at;localDirty.current=false;skipNextSave.current=true;setDb(normalizeCloudData(remoteConflict.data));setRemoteConflict(null);setNotice("Cloud version load ho gaya.");};
   const signIn=async()=>{setAuthBusy(true);const {error}=await supabase.auth.signInWithPassword({email:loginEmail,password:loginPassword});setAuthBusy(false);if(error)setNotice(error.message);};
   const signOut=async()=>{await supabase.auth.signOut();setCloudReady(false);};
   useEffect(()=>{
@@ -157,8 +192,9 @@ function App() {
   if(!authReady) return <div className="authscreen"><div className="authcard"><div className="brandmark">BCT</div><h1>Brothers Cold Traders</h1><p>Secure admin sign in</p><span className="hint">Loading...</span></div></div>;
   if(!session) return <div className="authscreen"><div className="authcard"><div className="brandmark">BCT</div><h1>Brothers Cold Traders</h1><p>POS Admin Login</p><label>Email address</label><input type="email" autoComplete="username" value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} placeholder="Admin email"/><label>Password</label><input type="password" autoComplete="current-password" value={loginPassword} onChange={e=>setLoginPassword(e.target.value)} placeholder="Your password"/><button className="primary wide" disabled={authBusy} onClick={signIn}>{authBusy?"Signing in...":"Login"}</button><small>Use the email and password you created in Supabase Authentication.</small>{notice&&<div className="authnotice">{notice}</div>}</div></div>;
   return <div className="app">
-    <header className="top"><div className="brandmark">BCT</div><div className="brand"><b>Brothers Cold Traders</b><small>Point of Sale & Shop Manager</small></div><button className="installbtn" onClick={installApp}>↓ Install App</button><span className="live">● {cloudReady?"Cloud synced":"Connecting..."}</span><button className="installbtn" onClick={signOut}>Logout</button></header>
+    <header className="top"><div className="brandmark">BCT</div><div className="brand"><b>Brothers Cold Traders</b><small>Point of Sale & Shop Manager</small></div><button className="installbtn" onClick={installApp}>↓ Install App</button><span className="live">● {remoteConflict?"Sync paused":cloudReady?"Cloud connected":"Connecting..."}</span><button className="installbtn" onClick={signOut}>Logout</button></header>
     <main className="content">
+      {remoteConflict&&<div className="panel" style={{border:"2px solid #d97706",background:"#fff7ed"}}><h2>Data conflict — save paused</h2><p className="hint">Is account par kisi doosre device se bhi data change hua hai. Aapki local changes overwrite nahi ki gayi. Pehle is device ka backup download karein, phir cloud version load karein. Dono devices par ek hi waqt editing na karein.</p><button className="secondary wide" onClick={exportBackup}>Download this device backup</button><button className="primary wide" onClick={useCloudVersion}>Load latest cloud version</button></div>}
       {tab==="home"&&<><div className="welcome"><div><span className="eyebrow">BUSINESS OVERVIEW</span><h1>Dashboard</h1><p>{new Date().toLocaleDateString("en-PK",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p></div><button className="primary" onClick={()=>setTab("billing")}>＋ New bill</button></div>
         <div className="stats"><Stat label="Total sales" value={`Rs ${money(totalSales)}`} icon="↗"/><Stat label="Gross profit*" value={`Rs ${money(totalSales-totalCost)}`} icon="◈"/><Stat label="Expenses" value={`Rs ${money(totalExpenses)}`} icon="−"/><Stat label="Net profit*" value={`Rs ${money(profit)}`} icon="◎"/><Stat label="Customer due" value={`Rs ${money(receivable)}`} icon="◷"/><Stat label="Stock value" value={`Rs ${money(stockValue)}`} icon="▦"/></div>
         <div className="panel"><div className="panelhead"><div><h2>Quick actions</h2><p>Rozana ke kaam yahan se karein</p></div></div><div className="quick">{[["billing","＋","Create bill"],["products","▦","Add product"],["customers","♙","Add customer"],["expenses","↗","Add expense"]].map(([t,i,l])=><button key={t} onClick={()=>t==="products"?open("product"):t==="customers"?open("customer"):t==="expenses"?open("expense"):setTab(t)}><span>{i}</span>{l}</button>)}</div></div>
