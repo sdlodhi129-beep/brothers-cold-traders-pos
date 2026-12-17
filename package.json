@@ -1,4 +1,3 @@
-
 {
   "name": "brothers-cold-traders-pos",
   "version": "1.0.0",
@@ -7,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite --host 0.0.0.0"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
